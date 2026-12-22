@@ -364,6 +364,7 @@ def run():
                 f"The GitHub workflow will now disable itself.\n",
             )
             set_github_output("done", "true")
+            set_github_output("instance_created", "true")
             return
 
         if time.time() + wait > deadline:

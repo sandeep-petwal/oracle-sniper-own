@@ -49,9 +49,6 @@ jobs:
           OCI_IMAGE_OCID: ${{ secrets.OCI_IMAGE_OCID }}
           OCI_AVAILABILITY_DOMAIN: ${{ secrets.OCI_AVAILABILITY_DOMAIN }}
           SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
-          SMTP_USER: ${{ secrets.SMTP_USER }}
-          SMTP_PASS: ${{ secrets.SMTP_PASS }}
-          EMAIL_TO: ${{ secrets.EMAIL_TO }}
           # --- optional tuning (not secret, visible in logs) ---
           OCI_REGION: ${{ vars.OCI_REGION }}
           SHAPE: ${{ vars.SHAPE }}
@@ -67,3 +64,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow disable oci-sniper.yml --repo "${{ github.repository }}"
+      - name: Notify Telegram
+        if: always() && steps.snipe.outputs.instance_created == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+            if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+              echo "::warning::Telegram secrets are not configured"
+            exit 0
+            fi
+            if ! curl --silent --fail --max-time 20 --retry 2 --output /dev/null --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=Oracle instance created successfully. Check the OCI console for details." "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage"; then
+            echo "::warning::Telegram notification failed"
+            fi

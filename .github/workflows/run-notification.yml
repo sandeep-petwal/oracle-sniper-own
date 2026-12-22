@@ -1,0 +1,29 @@
+name: OCI run notification
+on:
+  workflow_run:
+    workflows: [OCI A1 Sniper]
+    types: [completed]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            message="Telegram test: notifications are configured. No VPS result."
+          else
+            message="OCI A1 Sniper run #$RUN_NUMBER completed: $CONCLUSION. A completed run does not necessarily mean a VPS was created. $RUN_URL"
+          fi
+          curl --fail --silent --show-error --max-time 15 \
+            --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+          --data-urlencode "text=$message" \
+          "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" >/dev/null
